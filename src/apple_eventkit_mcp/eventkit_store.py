@@ -468,6 +468,8 @@ class EventKitStore:
                 reminder.setTitle_(title)
 
             if due_date is not None:
+                if alerts is None:
+                    alerts = self._reminder_alerts(reminder) or None
                 components = self._datetime_to_components(due_date)
                 reminder.setDueDateComponents_(components)
 
