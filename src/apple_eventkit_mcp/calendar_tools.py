@@ -222,7 +222,8 @@ def register_calendar_tools(mcp: FastMCP, store: EventKitStore) -> None:
         notes: Optional[str] = None,
         url: Optional[str] = None,
         is_all_day: bool = False,
-        tags: Optional[list[str]] = None
+        tags: Optional[list[str]] = None,
+        alerts: Optional[list[int]] = None
     ) -> dict:
         """Create a new calendar event.
 
@@ -236,6 +237,10 @@ def register_calendar_tools(mcp: FastMCP, store: EventKitStore) -> None:
             url: Associated URL (optional)
             is_all_day: All-day event flag (default: false)
             tags: Tags to apply (optional)
+            alerts: Alerts in minutes before the start, e.g. [60, 1440] (optional). For all-day
+                events the start is midnight, so -540 alerts at 09:00 that day. Omitted or
+                empty, a Google calendar adds its own default alert after syncing; clear it with
+                calendar_edit_event and alerts=[] once it shows.
         """
         try:
             start = datetime.fromisoformat(start_date.replace("Z", "+00:00"))
@@ -250,7 +255,8 @@ def register_calendar_tools(mcp: FastMCP, store: EventKitStore) -> None:
                 notes=notes,
                 url=url,
                 is_all_day=is_all_day,
-                tags=tags
+                tags=tags,
+                alerts=alerts
             )
 
             return {
@@ -288,7 +294,8 @@ def register_calendar_tools(mcp: FastMCP, store: EventKitStore) -> None:
         notes: Optional[str] = None,
         url: Optional[str] = None,
         tags: Optional[list[str]] = None,
-        occurrence_date: Optional[str] = None
+        occurrence_date: Optional[str] = None,
+        alerts: Optional[list[int]] = None
     ) -> dict:
         """Edit an existing calendar event.
 
@@ -305,6 +312,9 @@ def register_calendar_tools(mcp: FastMCP, store: EventKitStore) -> None:
             occurrence_date: For recurring events - start date (YYYY-MM-DD) of the occurrence
                 to act on. Every occurrence shares one event_id, so without this date the
                 change starts at the FIRST occurrence and 'future_events' covers the whole series.
+            alerts: Alerts in minutes before the start, e.g. [60, 1440] (optional). For all-day
+                events the start is midnight, so -540 alerts at 09:00 that day. Replaces all
+                existing alerts; [] removes them.
         """
         if span not in ("this_event", "future_events"):
             return {
@@ -331,7 +341,8 @@ def register_calendar_tools(mcp: FastMCP, store: EventKitStore) -> None:
                 notes=notes,
                 url=url,
                 tags=tags,
-                occurrence_date=date.fromisoformat(occurrence_date) if occurrence_date else None
+                occurrence_date=date.fromisoformat(occurrence_date) if occurrence_date else None,
+                alerts=alerts
             )
 
             return {

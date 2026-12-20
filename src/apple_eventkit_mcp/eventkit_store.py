@@ -114,7 +114,8 @@ class EventKitStore:
         notes: Optional[str] = None,
         url: Optional[str] = None,
         is_all_day: bool = False,
-        tags: Optional[list[str]] = None
+        tags: Optional[list[str]] = None,
+        alerts: Optional[list[int]] = None
     ) -> dict:
         """Create a new calendar event."""
         require_calendar_permission()
@@ -144,6 +145,9 @@ class EventKitStore:
             final_notes = merge_notes_with_tags(notes, tags)
             event.setNotes_(final_notes)
 
+            if alerts is not None:
+                event.setAlarms_(self._alerts_to_alarms(alerts))
+
             # Save
             success, error = self._store.saveEvent_span_error_(
                 event, EventKit.EKSpanThisEvent, None
@@ -165,7 +169,8 @@ class EventKitStore:
         notes: Optional[str] = None,
         url: Optional[str] = None,
         tags: Optional[list[str]] = None,
-        occurrence_date: Optional[date] = None
+        occurrence_date: Optional[date] = None,
+        alerts: Optional[list[int]] = None
     ) -> dict:
         """Edit an existing event."""
         require_calendar_permission()
@@ -202,6 +207,9 @@ class EventKitStore:
 
                 final_notes = merge_notes_with_tags(clean_notes, existing_tags)
                 event.setNotes_(final_notes if final_notes else None)
+
+            if alerts is not None:
+                event.setAlarms_(self._alerts_to_alarms(alerts))
 
             # Determine span
             ek_span = (
@@ -681,7 +689,25 @@ class EventKitStore:
             "url": str(event.URL()) if event.URL() else None,
             "has_recurrence": event.hasRecurrenceRules(),
             "recurrence": self._recurrence_to_dict(event),
+            "alerts": self._alarms_to_alerts(event),
         }
+
+    def _alerts_to_alarms(self, alerts: list[int]) -> list[EventKit.EKAlarm]:
+        """Convert minutes before the start to alarms."""
+        return [
+            EventKit.EKAlarm.alarmWithRelativeOffset_(-minutes * 60)
+            for minutes in alerts
+        ]
+
+    def _alarms_to_alerts(self, event: EventKit.EKEvent) -> list[int]:
+        """Convert an event's alarms to minutes before the start."""
+        start = event.startDate().timeIntervalSince1970()
+        return [
+            round((start - alarm.absoluteDate().timeIntervalSince1970()) / 60)
+            if alarm.absoluteDate()
+            else round(-alarm.relativeOffset() / 60)
+            for alarm in event.alarms() or []
+        ]
 
     def _reminder_to_dict(self, reminder: EventKit.EKReminder) -> dict:
         """Convert EKReminder to dictionary."""
