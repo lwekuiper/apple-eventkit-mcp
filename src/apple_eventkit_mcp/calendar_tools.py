@@ -1,6 +1,6 @@
 """Calendar tools for the MCP server."""
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Optional
 import zoneinfo
 
@@ -287,7 +287,8 @@ def register_calendar_tools(mcp: FastMCP, store: EventKitStore) -> None:
         location: Optional[str] = None,
         notes: Optional[str] = None,
         url: Optional[str] = None,
-        tags: Optional[list[str]] = None
+        tags: Optional[list[str]] = None,
+        occurrence_date: Optional[str] = None
     ) -> dict:
         """Edit an existing calendar event.
 
@@ -301,6 +302,9 @@ def register_calendar_tools(mcp: FastMCP, store: EventKitStore) -> None:
             notes: New notes (optional)
             url: New URL (optional)
             tags: New tags - replaces existing tags (optional)
+            occurrence_date: For recurring events - start date (YYYY-MM-DD) of the occurrence
+                to act on. Every occurrence shares one event_id, so without this date the
+                change starts at the FIRST occurrence and 'future_events' covers the whole series.
         """
         if span not in ("this_event", "future_events"):
             return {
@@ -326,7 +330,8 @@ def register_calendar_tools(mcp: FastMCP, store: EventKitStore) -> None:
                 location=location,
                 notes=notes,
                 url=url,
-                tags=tags
+                tags=tags,
+                occurrence_date=date.fromisoformat(occurrence_date) if occurrence_date else None
             )
 
             return {
@@ -354,12 +359,19 @@ def register_calendar_tools(mcp: FastMCP, store: EventKitStore) -> None:
             }
 
     @mcp.tool()
-    def calendar_delete_event(event_id: str, span: str) -> dict:
+    def calendar_delete_event(
+        event_id: str,
+        span: str,
+        occurrence_date: Optional[str] = None
+    ) -> dict:
         """Delete a calendar event.
 
         Args:
             event_id: The event identifier
             span: For recurring events - 'this_event' or 'future_events' (REQUIRED)
+            occurrence_date: For recurring events - start date (YYYY-MM-DD) of the occurrence
+                to act on. Every occurrence shares one event_id, so without this date the
+                change starts at the FIRST occurrence and 'future_events' covers the whole series.
         """
         if span not in ("this_event", "future_events"):
             return {
@@ -369,7 +381,11 @@ def register_calendar_tools(mcp: FastMCP, store: EventKitStore) -> None:
             }
 
         try:
-            store.delete_event(event_id=event_id, span=span)
+            store.delete_event(
+                event_id=event_id,
+                span=span,
+                occurrence_date=date.fromisoformat(occurrence_date) if occurrence_date else None
+            )
 
             return {
                 "success": True,

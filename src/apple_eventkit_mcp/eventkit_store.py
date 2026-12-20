@@ -1,7 +1,7 @@
 """Thread-safe wrapper for EKEventStore operations."""
 
 import threading
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Optional
 
 import EventKit
@@ -164,7 +164,8 @@ class EventKitStore:
         location: Optional[str] = None,
         notes: Optional[str] = None,
         url: Optional[str] = None,
-        tags: Optional[list[str]] = None
+        tags: Optional[list[str]] = None,
+        occurrence_date: Optional[date] = None
     ) -> dict:
         """Edit an existing event."""
         require_calendar_permission()
@@ -172,6 +173,8 @@ class EventKitStore:
             event = self._find_event_by_any_id(event_id)
             if not event:
                 raise ValueError(f"Event not found: {event_id}")
+            if occurrence_date is not None:
+                event = self._find_occurrence(event, occurrence_date)
 
             if title is not None:
                 event.setTitle_(title)
@@ -214,13 +217,20 @@ class EventKitStore:
 
             return self._event_to_dict(event)
 
-    def delete_event(self, event_id: str, span: str = "this_event") -> bool:
+    def delete_event(
+        self,
+        event_id: str,
+        span: str = "this_event",
+        occurrence_date: Optional[date] = None
+    ) -> bool:
         """Delete an event."""
         require_calendar_permission()
         with self._lock:
             event = self._find_event_by_any_id(event_id)
             if not event:
                 raise ValueError(f"Event not found: {event_id}")
+            if occurrence_date is not None:
+                event = self._find_occurrence(event, occurrence_date)
 
             ek_span = (
                 EventKit.EKSpanFutureEvents
@@ -733,6 +743,33 @@ class EventKitStore:
 
         # Try external identifier
         return self._find_event_by_external_id(event_id)
+
+    def _find_occurrence(
+        self, event: EventKit.EKEvent, occurrence_date: date
+    ) -> EventKit.EKEvent:
+        """Find the occurrence of an event that starts on the given local date."""
+        day_start = datetime.combine(occurrence_date, time.min)
+        day_end = day_start + timedelta(days=1)
+
+        predicate = self._store.predicateForEventsWithStartDate_endDate_calendars_(
+            self._datetime_to_nsdate(day_start),
+            self._datetime_to_nsdate(day_end),
+            [event.calendar()],
+        )
+
+        for candidate in self._store.eventsMatchingPredicate_(predicate) or []:
+            starts_on = datetime.fromtimestamp(
+                candidate.startDate().timeIntervalSince1970()
+            ).date()
+            if (
+                candidate.calendarItemIdentifier() == event.calendarItemIdentifier()
+                and starts_on == occurrence_date
+            ):
+                return candidate
+
+        raise ValueError(
+            f"No occurrence of '{event.title()}' starts on {occurrence_date}"
+        )
 
     def _find_event_by_external_id(
         self, external_id: str
