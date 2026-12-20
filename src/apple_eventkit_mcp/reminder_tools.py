@@ -171,7 +171,8 @@ def register_reminder_tools(mcp: FastMCP, store: EventKitStore) -> None:
         notes: Optional[str] = None,
         due_date: Optional[str] = None,
         priority: Optional[str] = None,
-        tags: Optional[list[str]] = None
+        tags: Optional[list[str]] = None,
+        alerts: Optional[list[int]] = None
     ) -> dict:
         """Create a new reminder.
 
@@ -182,6 +183,7 @@ def register_reminder_tools(mcp: FastMCP, store: EventKitStore) -> None:
             due_date: Due date in ISO 8601 format (optional)
             priority: 'none', 'low', 'medium', or 'high' (optional)
             tags: Tags to apply (optional)
+            alerts: Alerts in minutes before the due date, e.g. [0, 1440] (optional)
         """
         try:
             due = None
@@ -201,7 +203,8 @@ def register_reminder_tools(mcp: FastMCP, store: EventKitStore) -> None:
                 notes=notes,
                 due_date=due,
                 priority=priority,
-                tags=tags
+                tags=tags,
+                alerts=alerts
             )
 
             return {
@@ -236,7 +239,8 @@ def register_reminder_tools(mcp: FastMCP, store: EventKitStore) -> None:
         due_date: Optional[str] = None,
         priority: Optional[str] = None,
         completed: Optional[bool] = None,
-        tags: Optional[list[str]] = None
+        tags: Optional[list[str]] = None,
+        alerts: Optional[list[int]] = None
     ) -> dict:
         """Edit an existing reminder.
 
@@ -248,6 +252,8 @@ def register_reminder_tools(mcp: FastMCP, store: EventKitStore) -> None:
             priority: New priority - 'none', 'low', 'medium', or 'high' (optional)
             completed: Mark as completed/incomplete (optional)
             tags: New tags - replaces existing tags (optional)
+            alerts: Alerts in minutes before the due date, e.g. [0, 1440] (optional).
+                Replaces all existing timed alerts; [] removes them.
         """
         try:
             due = None
@@ -268,7 +274,8 @@ def register_reminder_tools(mcp: FastMCP, store: EventKitStore) -> None:
                 due_date=due,
                 priority=priority,
                 completed=completed,
-                tags=tags
+                tags=tags,
+                alerts=alerts
             )
 
             return {

@@ -401,7 +401,8 @@ class EventKitStore:
         notes: Optional[str] = None,
         due_date: Optional[datetime] = None,
         priority: Optional[str] = None,
-        tags: Optional[list[str]] = None
+        tags: Optional[list[str]] = None,
+        alerts: Optional[list[int]] = None
     ) -> dict:
         """Create a new reminder."""
         require_reminders_permission()
@@ -432,6 +433,9 @@ class EventKitStore:
             final_notes = merge_notes_with_tags(notes, tags)
             reminder.setNotes_(final_notes)
 
+            if alerts is not None:
+                self._set_reminder_alerts(reminder, alerts)
+
             # Save
             success, error = self._store.saveReminder_commit_error_(
                 reminder, True, None
@@ -450,7 +454,8 @@ class EventKitStore:
         due_date: Optional[datetime] = None,
         priority: Optional[str] = None,
         completed: Optional[bool] = None,
-        tags: Optional[list[str]] = None
+        tags: Optional[list[str]] = None,
+        alerts: Optional[list[int]] = None
     ) -> dict:
         """Edit an existing reminder."""
         require_reminders_permission()
@@ -485,6 +490,9 @@ class EventKitStore:
 
                 final_notes = merge_notes_with_tags(clean_notes, existing_tags)
                 reminder.setNotes_(final_notes if final_notes else None)
+
+            if alerts is not None:
+                self._set_reminder_alerts(reminder, alerts)
 
             # Save
             success, error = self._store.saveReminder_commit_error_(
@@ -709,6 +717,40 @@ class EventKitStore:
             for alarm in event.alarms() or []
         ]
 
+    def _set_reminder_alerts(
+        self, reminder: EventKit.EKReminder, alerts: list[int]
+    ) -> None:
+        """Replace a reminder's timed alerts, keeping its location alerts."""
+        due = self._components_to_iso(reminder.dueDateComponents())
+        if alerts and not due:
+            raise ValueError("alerts need a due date")
+        location_alarms = [
+            alarm for alarm in reminder.alarms() or [] if alarm.structuredLocation()
+        ]
+        timed_alarms = [
+            EventKit.EKAlarm.alarmWithAbsoluteDate_(
+                self._datetime_to_nsdate(
+                    datetime.fromisoformat(due) - timedelta(minutes=minutes)
+                )
+            )
+            for minutes in alerts
+        ]
+        reminder.setAlarms_(location_alarms + timed_alarms)
+
+    def _reminder_alerts(self, reminder: EventKit.EKReminder) -> list[int]:
+        """Get a reminder's timed alerts as minutes before the due date."""
+        due = self._components_to_iso(reminder.dueDateComponents())
+        if not due:
+            return []
+        due_at = datetime.fromisoformat(due).timestamp()
+        return [
+            round((due_at - alarm.absoluteDate().timeIntervalSince1970()) / 60)
+            if alarm.absoluteDate()
+            else round(-alarm.relativeOffset() / 60)
+            for alarm in reminder.alarms() or []
+            if not alarm.structuredLocation()
+        ]
+
     def _reminder_to_dict(self, reminder: EventKit.EKReminder) -> dict:
         """Convert EKReminder to dictionary."""
         notes = reminder.notes() or ""
@@ -738,6 +780,7 @@ class EventKitStore:
             "completion_date": self._nsdate_to_iso(reminder.completionDate()),
             "has_recurrence": reminder.hasRecurrenceRules(),
             "recurrence": self._recurrence_to_dict(reminder),
+            "alerts": self._reminder_alerts(reminder),
         }
 
     def _find_calendar_unlocked(self, name: str) -> Optional[EventKit.EKCalendar]:
