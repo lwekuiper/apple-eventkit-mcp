@@ -723,21 +723,12 @@ class EventKitStore:
         self, reminder: EventKit.EKReminder, alerts: list[int]
     ) -> None:
         """Replace a reminder's timed alerts, keeping its location alerts."""
-        due = self._components_to_iso(reminder.dueDateComponents())
-        if alerts and not due:
+        if alerts and not reminder.dueDateComponents():
             raise ValueError("alerts need a due date")
         location_alarms = [
             alarm for alarm in reminder.alarms() or [] if alarm.structuredLocation()
         ]
-        timed_alarms = [
-            EventKit.EKAlarm.alarmWithAbsoluteDate_(
-                self._datetime_to_nsdate(
-                    datetime.fromisoformat(due) - timedelta(minutes=minutes)
-                )
-            )
-            for minutes in alerts
-        ]
-        reminder.setAlarms_(location_alarms + timed_alarms)
+        reminder.setAlarms_(location_alarms + self._alerts_to_alarms(alerts))
 
     def _reminder_alerts(self, reminder: EventKit.EKReminder) -> list[int]:
         """Get a reminder's timed alerts as minutes before the due date."""
