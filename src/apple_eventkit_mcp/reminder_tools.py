@@ -1,12 +1,14 @@
 """Reminder tools for the MCP server."""
 
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
 from mcp.server.fastmcp import FastMCP
 
 from .eventkit_store import EventKitStore
 from .permissions import PermissionError
+
+Repeat = Literal["daily", "weekly", "monthly", "yearly", "never"]
 
 
 def register_reminder_tools(mcp: FastMCP, store: EventKitStore) -> None:
@@ -172,7 +174,9 @@ def register_reminder_tools(mcp: FastMCP, store: EventKitStore) -> None:
         due_date: Optional[str] = None,
         priority: Optional[str] = None,
         tags: Optional[list[str]] = None,
-        alerts: Optional[list[int]] = None
+        alerts: Optional[list[int]] = None,
+        repeat: Optional[Repeat] = None,
+        repeat_interval: Optional[int] = None
     ) -> dict:
         """Create a new reminder.
 
@@ -184,6 +188,10 @@ def register_reminder_tools(mcp: FastMCP, store: EventKitStore) -> None:
             priority: 'none', 'low', 'medium', or 'high' (optional)
             tags: Tags to apply (optional)
             alerts: Alerts in minutes before the due date, e.g. [0, 1440] (optional)
+            repeat: 'daily', 'weekly', 'monthly', 'yearly' or 'never' (optional).
+                Needs a due date. Hourly repeats can only be set in Reminders.app.
+            repeat_interval: Repeat every N days, weeks, months or years, e.g. 3 with
+                'monthly' for quarterly (default: 1)
         """
         try:
             due = None
@@ -204,7 +212,9 @@ def register_reminder_tools(mcp: FastMCP, store: EventKitStore) -> None:
                 due_date=due,
                 priority=priority,
                 tags=tags,
-                alerts=alerts
+                alerts=alerts,
+                repeat=repeat,
+                repeat_interval=repeat_interval
             )
 
             return {
@@ -240,7 +250,9 @@ def register_reminder_tools(mcp: FastMCP, store: EventKitStore) -> None:
         priority: Optional[str] = None,
         completed: Optional[bool] = None,
         tags: Optional[list[str]] = None,
-        alerts: Optional[list[int]] = None
+        alerts: Optional[list[int]] = None,
+        repeat: Optional[Repeat] = None,
+        repeat_interval: Optional[int] = None
     ) -> dict:
         """Edit an existing reminder.
 
@@ -254,6 +266,12 @@ def register_reminder_tools(mcp: FastMCP, store: EventKitStore) -> None:
             tags: New tags - replaces existing tags (optional)
             alerts: Alerts in minutes before the due date, e.g. [0, 1440] (optional).
                 Replaces all existing timed alerts; [] removes them.
+            repeat: 'daily', 'weekly', 'monthly', 'yearly' or 'never' (optional).
+                Replaces the existing repeat, chosen weekdays included, but keeps its
+                end date or count; 'never' removes all of it. Needs a due date.
+                Hourly repeats can only be set in Reminders.app.
+            repeat_interval: Repeat every N days, weeks, months or years, e.g. 3 with
+                'monthly' for quarterly (default: 1)
         """
         try:
             due = None
@@ -275,7 +293,9 @@ def register_reminder_tools(mcp: FastMCP, store: EventKitStore) -> None:
                 priority=priority,
                 completed=completed,
                 tags=tags,
-                alerts=alerts
+                alerts=alerts,
+                repeat=repeat,
+                repeat_interval=repeat_interval
             )
 
             return {

@@ -16,8 +16,8 @@ A Model Context Protocol (MCP) server that provides Claude Desktop with access t
 - **List reminder lists**: View all reminder lists
 - **List reminders**: Get reminders with filters (completed, due date)
 - **Search reminders**: Search by text in title or notes
-- **Create reminders**: Add new reminders with due date, priority, and tags
-- **Edit reminders**: Modify existing reminders
+- **Create reminders**: Add new reminders with due date, priority, tags, alerts and repeat
+- **Edit reminders**: Modify existing reminders (including setting or removing a repeat)
 - **Complete reminders**: Mark reminders as done
 - **Delete reminders**: Remove reminders
 

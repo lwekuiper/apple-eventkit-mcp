@@ -402,7 +402,9 @@ class EventKitStore:
         due_date: Optional[datetime] = None,
         priority: Optional[str] = None,
         tags: Optional[list[str]] = None,
-        alerts: Optional[list[int]] = None
+        alerts: Optional[list[int]] = None,
+        repeat: Optional[str] = None,
+        repeat_interval: Optional[int] = None
     ) -> dict:
         """Create a new reminder."""
         require_reminders_permission()
@@ -436,6 +438,9 @@ class EventKitStore:
             if alerts is not None:
                 self._set_reminder_alerts(reminder, alerts)
 
+            if repeat is not None or repeat_interval is not None:
+                self._set_reminder_repeat(reminder, repeat, repeat_interval)
+
             # Save
             success, error = self._store.saveReminder_commit_error_(
                 reminder, True, None
@@ -455,7 +460,9 @@ class EventKitStore:
         priority: Optional[str] = None,
         completed: Optional[bool] = None,
         tags: Optional[list[str]] = None,
-        alerts: Optional[list[int]] = None
+        alerts: Optional[list[int]] = None,
+        repeat: Optional[str] = None,
+        repeat_interval: Optional[int] = None
     ) -> dict:
         """Edit an existing reminder."""
         require_reminders_permission()
@@ -467,9 +474,10 @@ class EventKitStore:
             if title is not None:
                 reminder.setTitle_(title)
 
+            if alerts is None and (due_date is not None or repeat is not None):
+                alerts = self._reminder_alerts(reminder) or None
+
             if due_date is not None:
-                if alerts is None:
-                    alerts = self._reminder_alerts(reminder) or None
                 components = self._datetime_to_components(due_date)
                 reminder.setDueDateComponents_(components)
 
@@ -495,6 +503,9 @@ class EventKitStore:
 
             if alerts is not None:
                 self._set_reminder_alerts(reminder, alerts)
+
+            if repeat is not None or repeat_interval is not None:
+                self._set_reminder_repeat(reminder, repeat, repeat_interval)
 
             # Save
             success, error = self._store.saveReminder_commit_error_(
@@ -729,6 +740,36 @@ class EventKitStore:
             alarm for alarm in reminder.alarms() or [] if alarm.structuredLocation()
         ]
         reminder.setAlarms_(location_alarms + self._alerts_to_alarms(alerts))
+
+    def _set_reminder_repeat(
+        self,
+        reminder: EventKit.EKReminder,
+        repeat: Optional[str],
+        interval: Optional[int],
+    ) -> None:
+        """Replace a reminder's repeat rule, keeping its end."""
+        if repeat is None:
+            raise ValueError("repeat_interval needs repeat")
+        if repeat == "never":
+            reminder.setRecurrenceRules_(None)
+            return
+        if interval is not None and interval < 1:
+            raise ValueError("repeat_interval must be 1 or higher")
+        if not reminder.dueDateComponents():
+            raise ValueError("repeat needs a due date")
+        frequency = {
+            "daily": EventKit.EKRecurrenceFrequencyDaily,
+            "weekly": EventKit.EKRecurrenceFrequencyWeekly,
+            "monthly": EventKit.EKRecurrenceFrequencyMonthly,
+            "yearly": EventKit.EKRecurrenceFrequencyYearly,
+        }[repeat]
+        rules = reminder.recurrenceRules()
+        end = rules[0].recurrenceEnd() if rules else None
+        rule = EventKit.EKRecurrenceRule.alloc()
+        rule = rule.initRecurrenceWithFrequency_interval_end_(
+            frequency, interval or 1, end
+        )
+        reminder.setRecurrenceRules_([rule])
 
     def _reminder_alerts(self, reminder: EventKit.EKReminder) -> list[int]:
         """Get a reminder's timed alerts as minutes before the due date."""
