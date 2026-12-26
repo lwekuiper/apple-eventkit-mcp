@@ -591,6 +591,7 @@ class EventKitStore:
         if isinstance(dt, str):
             dt = datetime.fromisoformat(dt.replace("Z", "+00:00"))
 
+        dt = dt.astimezone()
         components = NSDateComponents.alloc().init()
         components.setYear_(dt.year)
         components.setMonth_(dt.month)
