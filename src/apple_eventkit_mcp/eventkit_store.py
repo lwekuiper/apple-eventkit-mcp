@@ -1,6 +1,7 @@
 """Thread-safe wrapper for EKEventStore operations."""
 
 import threading
+from calendar import monthrange
 from datetime import date, datetime, time, timedelta
 from typing import Optional
 
@@ -480,6 +481,7 @@ class EventKitStore:
             if due_date is not None:
                 components = self._datetime_to_components(due_date)
                 reminder.setDueDateComponents_(components)
+                self._realign_reminder_repeat(reminder)
 
             if priority is not None:
                 priority_map = {"high": 1, "medium": 5, "low": 9, "none": 0}
@@ -771,6 +773,37 @@ class EventKitStore:
             frequency, interval or 1, end
         )
         reminder.setRecurrenceRules_([rule])
+
+    def _realign_reminder_repeat(self, reminder: EventKit.EKReminder) -> None:
+        """Rebuild a plain monthly or yearly repeat that no longer fits the due date."""
+        rules = reminder.recurrenceRules() or []
+        if len(rules) != 1:
+            return
+        rule = rules[0]
+        repeat = {
+            EventKit.EKRecurrenceFrequencyMonthly: "monthly",
+            EventKit.EKRecurrenceFrequencyYearly: "yearly",
+        }.get(rule.frequency())
+        days = list(rule.daysOfTheMonth() or [])
+        positions = list(rule.setPositions() or [])
+        is_plain = not days and not positions
+        is_month_end = (
+            bool(days)
+            and positions == [-1]
+            and days == list(range(28, 28 + len(days)))
+        )
+        due = reminder.dueDateComponents()
+        last_day = monthrange(due.year(), due.month())[1]
+        if is_month_end and due.day() == last_day <= days[-1]:
+            return
+        is_custom = (
+            rule.daysOfTheWeek()
+            or rule.monthsOfTheYear()
+            or rule.weeksOfTheYear()
+            or rule.daysOfTheYear()
+        )
+        if repeat and not is_custom and (is_plain or is_month_end):
+            self._set_reminder_repeat(reminder, repeat, rule.interval())
 
     def _reminder_alerts(self, reminder: EventKit.EKReminder) -> list[int]:
         """Get a reminder's timed alerts as minutes before the due date."""
