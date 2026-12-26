@@ -1,6 +1,6 @@
 """Reminder tools for the MCP server."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal, Optional
 
 from mcp.server.fastmcp import FastMCP
@@ -9,6 +9,14 @@ from .eventkit_store import EventKitStore
 from .permissions import PermissionError
 
 Repeat = Literal["daily", "weekly", "monthly", "yearly", "never"]
+
+
+def _parse_due_date(value: str) -> date:
+    """Parse an ISO 8601 due date, as a plain date when it has no time."""
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
 def register_reminder_tools(mcp: FastMCP, store: EventKitStore) -> None:
@@ -184,10 +192,13 @@ def register_reminder_tools(mcp: FastMCP, store: EventKitStore) -> None:
             title: Reminder title
             list_name: Target list (uses default if omitted)
             notes: Additional notes (optional)
-            due_date: Due date in ISO 8601 format (optional)
+            due_date: Due date in ISO 8601 format (optional). A date without a time,
+                e.g. 2027-01-24, makes an all-day reminder.
             priority: 'none', 'low', 'medium', or 'high' (optional)
             tags: Tags to apply (optional)
-            alerts: Alerts in minutes before the due date, e.g. [0, 1440] (optional)
+            alerts: Alerts in minutes before the due date, e.g. [0, 1440] (optional).
+                For an all-day reminder they count from midnight: [-540] is 09:00
+                that day.
             repeat: 'daily', 'weekly', 'monthly', 'yearly' or 'never' (optional).
                 Needs a due date. Hourly repeats can only be set in Reminders.app.
             repeat_interval: Repeat every N days, weeks, months or years, e.g. 3 with
@@ -196,7 +207,7 @@ def register_reminder_tools(mcp: FastMCP, store: EventKitStore) -> None:
         try:
             due = None
             if due_date:
-                due = datetime.fromisoformat(due_date.replace("Z", "+00:00"))
+                due = _parse_due_date(due_date)
 
             if priority and priority not in ("none", "low", "medium", "high"):
                 return {
@@ -260,12 +271,15 @@ def register_reminder_tools(mcp: FastMCP, store: EventKitStore) -> None:
             reminder_id: The reminder identifier
             title: New title (optional)
             notes: New notes (optional)
-            due_date: New due date in ISO 8601 format (optional)
+            due_date: New due date in ISO 8601 format (optional). A date without a
+                time, e.g. 2027-01-24, makes the reminder all-day.
             priority: New priority - 'none', 'low', 'medium', or 'high' (optional)
             completed: Mark as completed/incomplete (optional)
             tags: New tags - replaces existing tags (optional)
             alerts: Alerts in minutes before the due date, e.g. [0, 1440] (optional).
-                Replaces all existing timed alerts; [] removes them.
+                Replaces all existing timed alerts; [] removes them. For an all-day
+                reminder they count from midnight: [-540] is 09:00 that day. Pass them
+                again when switching between timed and all-day, or they shift.
             repeat: 'daily', 'weekly', 'monthly', 'yearly' or 'never' (optional).
                 Replaces the existing repeat, chosen weekdays included, but keeps its
                 end date or count; 'never' removes all of it. Needs a due date.
@@ -276,7 +290,7 @@ def register_reminder_tools(mcp: FastMCP, store: EventKitStore) -> None:
         try:
             due = None
             if due_date:
-                due = datetime.fromisoformat(due_date.replace("Z", "+00:00"))
+                due = _parse_due_date(due_date)
 
             if priority and priority not in ("none", "low", "medium", "high"):
                 return {

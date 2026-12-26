@@ -6,7 +6,13 @@ from datetime import date, datetime, time, timedelta
 from typing import Optional
 
 import EventKit
-from Cocoa import NSDate, NSDateComponents, NSCalendar, NSURL
+from Cocoa import (
+    NSCalendar,
+    NSDate,
+    NSDateComponents,
+    NSDateComponentUndefined,
+    NSURL,
+)
 
 from .tags import decode_tags, merge_notes_with_tags
 from .permissions import (
@@ -400,7 +406,7 @@ class EventKitStore:
         title: str,
         list_name: Optional[str] = None,
         notes: Optional[str] = None,
-        due_date: Optional[datetime] = None,
+        due_date: Optional[date] = None,
         priority: Optional[str] = None,
         tags: Optional[list[str]] = None,
         alerts: Optional[list[int]] = None,
@@ -425,7 +431,7 @@ class EventKitStore:
 
             # Set due date
             if due_date:
-                components = self._datetime_to_components(due_date)
+                components = self._due_to_components(due_date)
                 reminder.setDueDateComponents_(components)
 
             # Set priority (0=none, 1=high, 5=medium, 9=low)
@@ -457,7 +463,7 @@ class EventKitStore:
         reminder_id: str,
         title: Optional[str] = None,
         notes: Optional[str] = None,
-        due_date: Optional[datetime] = None,
+        due_date: Optional[date] = None,
         priority: Optional[str] = None,
         completed: Optional[bool] = None,
         tags: Optional[list[str]] = None,
@@ -479,7 +485,7 @@ class EventKitStore:
                 alerts = self._reminder_alerts(reminder) or None
 
             if due_date is not None:
-                components = self._datetime_to_components(due_date)
+                components = self._due_to_components(due_date)
                 reminder.setDueDateComponents_(components)
                 self._realign_reminder_repeat(reminder)
 
@@ -588,19 +594,19 @@ class EventKitStore:
         timestamp = ns_date.timeIntervalSince1970()
         return datetime.fromtimestamp(timestamp).isoformat()
 
-    def _datetime_to_components(self, dt: datetime) -> NSDateComponents:
-        """Convert datetime to NSDateComponents for reminder due dates."""
-        if isinstance(dt, str):
-            dt = datetime.fromisoformat(dt.replace("Z", "+00:00"))
-
-        dt = dt.astimezone()
+    def _due_to_components(self, due: date) -> NSDateComponents:
+        """Convert a due date to components, all-day when it has no time."""
+        has_time = isinstance(due, datetime)
+        if has_time:
+            due = due.astimezone()
         components = NSDateComponents.alloc().init()
-        components.setYear_(dt.year)
-        components.setMonth_(dt.month)
-        components.setDay_(dt.day)
-        components.setHour_(dt.hour)
-        components.setMinute_(dt.minute)
-        components.setSecond_(dt.second)
+        components.setYear_(due.year)
+        components.setMonth_(due.month)
+        components.setDay_(due.day)
+        if has_time:
+            components.setHour_(due.hour)
+            components.setMinute_(due.minute)
+            components.setSecond_(due.second)
         return components
 
     def _components_to_iso(self, components: NSDateComponents) -> Optional[str]:
@@ -612,7 +618,9 @@ class EventKitStore:
             calendar = NSCalendar.currentCalendar()
             ns_date = calendar.dateFromComponents_(components)
             if ns_date:
-                return self._nsdate_to_iso(ns_date)
+                iso = self._nsdate_to_iso(ns_date)
+                is_all_day = components.hour() == NSDateComponentUndefined
+                return iso[:10] if is_all_day else iso
         except Exception:
             pass
 
